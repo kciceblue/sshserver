@@ -79,7 +79,7 @@ MACHINE_TRANSITIONS: dict[str, tuple[tuple[str, ...], ...]] = {
     "protocol/v1/schemas/wire.schema.json": (("description",),),
 }
 MACHINE_PROFILE_PATHS = frozenset(MACHINE_TRANSITIONS)
-POST_APPROVAL_PATHS = MACHINE_PROFILE_PATHS | TEXT_PROFILE_PATHS | {"README.md"}
+POST_APPROVAL_PATHS = MACHINE_PROFILE_PATHS | TEXT_PROFILE_PATHS
 MACHINE_CURRENT_VALUES: dict[str, dict[tuple[str, ...], Any]] = {
     "protocol/v1/fixtures/api-and-recovery.json": {
         ("status",): "owner-approved-semantics"

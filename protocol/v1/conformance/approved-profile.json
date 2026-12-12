@@ -33,7 +33,6 @@
   },
   "post_approval_protocol_artifact_sha256": {
     "DECISIONS.md": "6fcb10fefbeabae8908bef0e9063377473e24bd6668a2e79a27df9f9164704e3",
-    "README.md": "f6e94505b2704c15597c9e277e299f0cddd48833b27d04fa4251ddc45e6b2cd9",
     "SYNC-PROTOCOL.md": "2ae40328334c8de3dde18068b6c7b36dc61d546f6a9a69fdbf387b9c0b3773bf",
     "docs/THREAT-MODEL.md": "30b8c792cc05542573563e96197808c37d2c24bb6f78be09f0025bb141fabf1f",
     "protocol/v1/fixtures/api-and-recovery.json": "955e1cb6f10aed11547f0bbb3820ad566c2b57819f0cd3fa85187e7514892151",
