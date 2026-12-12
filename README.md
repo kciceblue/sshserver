@@ -10,12 +10,12 @@ The server enforces a **loopback-only, opaque-record persistence boundary**: it 
 
 ```mermaid
 flowchart LR
-    C["Client Device<br/>(Client-Side Vault Crypto:<br/>XChaCha20-Poly1305)"] -->|"SSH Local Port Forward<br/>(Loopback Only)"| H["sshserver HTTP API<br/>(127.0.0.1 / ::1 Only)"]
+    C["Client Device<br/>(Client-Side Vault Crypto:<br/>XChaCha20-Poly1305)"] -->|"SSH Local Port Forward<br/>(Loopback Only)"| H["sshserver HTTP API<br/>(Loopback Only; 127.0.0.1 / ::1 Defaults)"]
     SSH1["Verified SSH Session<br/>(One-Time Enrollment)"] -->|"Owner-Only Unix Socket<br/>(enrollment create --format=json)"| ENR["Enrollment Bootstrap<br/>(5-Min Single-Use Grant +<br/>Instance Secret to Enrolling Client)"]
     SSH2["Verified SSH Session<br/>(Normal Sync Discovery)"] -->|"Read-Only CLI<br/>(endpoint show --format=json)"| DISC["Endpoint Discovery<br/>(Protocol Version, Public UUIDs,<br/>Loopback Port — No Secret/Grant)"]
     H --> A["Hash-Only Auth Layer<br/>(Device Tokens + Grant Hashes)"]
     A --> DB["Opaque Record Store<br/>(cgo-Free Trimmed go-sqlite3<br/>+ Owner-Only 32B Instance Secret File)"]
-    D["Transactional Deploy Engine<br/>(deploy preview -> SHA-256 -> apply / rollback)"] --> SVC["User Service Manager<br/>(systemd --user / LaunchAgent / Foreground)"]
+    D["Transactional Deploy Engine<br/>(deploy preview -> SHA-256 -> apply / recover; direct rollback)"] --> SVC["User Service Manager<br/>(systemd --user / LaunchAgent / Foreground)"]
 ```
 
 ### Hard Security Invariants
@@ -50,7 +50,9 @@ Every release build embeds an **encoded** (not cryptographically signed) build i
 # permissive license check, vendored SQLite integrity, KAT evidence, Go tests, and cross-OS cgo-free builds
 make check
 
-# Build cgo-free Linux & macOS (amd64 / arm64) release binaries
+# Development cross-OS cgo-free build check (VERSION=dev, BUILD_ATTESTATION=dev).
+# For attested release bundles and pinned manifests, run `make runtime-release-bundle-check`
+# with the required release inputs documented in packaging/README.md.
 make runtime-release-check
 
 # On macOS, reproduce both independent Swift & Go cryptographic KAT implementations.
@@ -84,14 +86,16 @@ STATE_DIR="$HOME/.local/state/sshserver"
 While `serve` remains running in Terminal 1, use a **second** verified, unlogged SSH session for health checks and enrollment:
 
 ```sh
-# 3. Terminal 2 — verify loopback health and mint one enrollment bootstrap payload
+# 3. Terminal 2 — from the same repo checkout (or using the absolute binary path),
+#    verify loopback health and mint one enrollment bootstrap payload
+cd /path/to/sshserver
 BIN=./dist/sshserver-$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')
 STATE_DIR="$HOME/.local/state/sshserver"
 "$BIN" health --address 127.0.0.1:37421
 "$BIN" enrollment create --format=json --state-dir "$STATE_DIR"
 ```
 
-> **Security note (`SYNC-PROTOCOL.md` §5.2):** `enrollment create --format=json` prints both the five-minute single-use enrollment grant **and** the long-lived `instance_secret` to stdout. Deliver this JSON only to the enrolling client over a verified, unlogged SSH channel—never record it in terminal logs or paste it into diagnostics. For routine sync after enrollment, use the read-only `endpoint show --format=json` command instead.
+> **Security note (`SYNC-PROTOCOL.md` §5.2):** `enrollment create --format=json` prints both the five-minute single-use enrollment grant **and** the long-lived `instance_secret` to stdout. Deliver this JSON only to the enrolling client over a verified, unlogged SSH channel—never record it in terminal logs or paste it into diagnostics. For routine sync after enrollment, use the read-only `"$BIN" endpoint show --format=json --state-dir "$STATE_DIR"` command (an active managed deployment binary also supports the flagless `endpoint show --format=json` form).
 
 Full deployment, service-unit rendering (`service render` / `service install`), and immutable release bundle details are in [`runtime/README.md`](runtime/README.md) and [`packaging/README.md`](packaging/README.md).
 
