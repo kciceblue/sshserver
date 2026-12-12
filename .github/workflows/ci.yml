@@ -28,8 +28,9 @@ jobs:
           PR_NUMBER: ${{ inputs.pull_request_number }}
         run: |
           set -euo pipefail
-          test "$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq .head.repo.full_name)" = "$GITHUB_REPOSITORY"
-          head_sha="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq .head.sha)"
+          metadata="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq '[.head.repo.full_name, .head.sha] | @tsv')"
+          IFS=$'\t' read -r head_repo head_sha <<< "$metadata"
+          test "$head_repo" = "$GITHUB_REPOSITORY"
           test -n "$head_sha"
           echo "head_sha=$head_sha" >> "$GITHUB_OUTPUT"
           echo "checkout_ref=refs/pull/${PR_NUMBER}/head" >> "$GITHUB_OUTPUT"
@@ -55,6 +56,9 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+          cache-dependency-path: |
+            go.sum
+            runtime/go.sum
       - name: Run policy checks and tests
         run: make check
 
@@ -81,7 +85,8 @@ jobs:
         uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-          cache: true
+          # The Mac runner already retains repository-specific Go caches.
+          cache: false
       - name: Provision the reviewed OpenSSL 3 provider
         env:
           OPENSSL_PREFIX: ${{ runner.tool_cache }}/openssl/3.6.3
@@ -144,7 +149,10 @@ jobs:
         uses: actions/setup-go@v6
         with:
           go-version-file: runtime/go.mod
-          cache-dependency-path: runtime/go.sum
+          cache: ${{ matrix.goos != 'darwin' || matrix.goarch != 'arm64' }}
+          cache-dependency-path: |
+            go.sum
+            runtime/go.sum
       - name: Build and execute the native single-file runtime
         env:
           RUNTIME_VERSION: v0.0.0-ci.${{ needs.policy.outputs.validated_head_sha }}

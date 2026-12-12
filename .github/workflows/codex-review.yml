@@ -1,53 +1,84 @@
-# Managed by kciceblue/github-ci. Local reviews use the Mac mini subscription.
+# Managed by kciceblue/github-ci. Advisory review on Bastion.
 name: Local Codex review
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, closed]
   workflow_dispatch:
     inputs:
       pr:
-        description: Pull request number to review
-        required: true
+        description: Open PR number (leave empty for a smoke test)
+        required: false
         type: string
+      smoke:
+        description: Run two isolated review fixtures without posting comments
+        required: false
+        default: false
+        type: boolean
 
-permissions:
-  contents: read
-  pull-requests: write
+permissions: {}
 
 concurrency:
-  group: local-codex-review-${{ github.event.pull_request.number || inputs.pr }}
+  group: local-codex-review-${{ inputs.smoke && github.run_id || github.event.pull_request.number || inputs.pr || github.run_id }}
   cancel-in-progress: true
 
 jobs:
   review:
-    name: Codex review (Mac mini)
-    if: ${{ success() && !cancelled() && (github.event_name == 'workflow_dispatch' || (!github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository)) }}
-    runs-on: [self-hosted, macOS, ARM64, kcice-ci, codex-review]
+    name: Codex review (Bastion)
+    if: >-
+      github.repository_owner == 'kciceblue' &&
+      ((github.event_name == 'workflow_dispatch' && !inputs.smoke) ||
+       (github.event_name == 'pull_request' && github.event.pull_request.state == 'open' &&
+        !github.event.pull_request.draft &&
+        github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: [self-hosted, linux, X64, kcice-bastion-review]
     timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
     steps:
       - name: Resolve the current PR commits
         id: pr
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
-        run: python3 "${CI_CODEX_REVIEW:?Mac runner review helper is missing}" resolve
+        run: python3 "${CI_CODEX_REVIEW:?Missing review helper}" resolve
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.pr.outputs.head }}
-          fetch-depth: 0
+          fetch-depth: 1
           persist-credentials: false
-      - name: Review with the Mac mini's Codex subscription
+      - name: Verify the resolved revision
         env:
+          EXPECTED_HEAD: ${{ steps.pr.outputs.head }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+      - name: Review verified commits on Bastion
+        env:
+          REVIEW_HEAD: ${{ steps.pr.outputs.head }}
           REVIEW_BASE: ${{ steps.pr.outputs.base }}
-        run: python3 "${CI_CODEX_REVIEW:?Mac runner review helper is missing}" review
+        run: python3 "${CI_CODEX_REVIEW:?Missing review helper}" review
       - name: Update the PR review summary
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ steps.pr.outputs.number }}
           REVIEW_HEAD: ${{ steps.pr.outputs.head }}
           REVIEW_BASE: ${{ steps.pr.outputs.base }}
-        run: python3 "${CI_CODEX_REVIEW:?Mac runner review helper is missing}" publish
+        run: python3 "${CI_CODEX_REVIEW:?Missing review helper}" publish
       - name: Remove temporary review output
         if: always()
-        run: rm -f "$RUNNER_TEMP/codex-review.md"
+        run: rm -f "$RUNNER_TEMP/codex-review.md" "$RUNNER_TEMP/codex-review.json"
+
+  smoke:
+    name: Bastion review probe (${{ matrix.lane }})
+    if: github.repository_owner == 'kciceblue' && github.event_name == 'workflow_dispatch' && inputs.smoke
+    runs-on: [self-hosted, linux, X64, kcice-bastion-review]
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [alpha, beta]
+    steps:
+      - name: Find the regression in this lane's synthetic fixture
+        env:
+          REVIEW_PROBE: ${{ matrix.lane }}
+        run: python3 "${CI_CODEX_REVIEW:?Missing review helper}" smoke
