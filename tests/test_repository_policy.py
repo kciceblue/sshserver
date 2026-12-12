@@ -82,7 +82,10 @@ class RepositoryPolicyTests(unittest.TestCase):
                     self.assertIn("on:\n  pull_request:", text)
                     self.assertIn("\n  workflow_dispatch:", text)
                     self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", text)
-                    self.assertIn("runs-on: [self-hosted, macOS, ARM64, kcice-ci, codex-review]", text)
+                    self.assertIn("runs-on: [self-hosted, linux, X64, kcice-bastion-review]", text)
+                    self.assertIn("github.repository_owner == 'kciceblue'", text)
+                    self.assertIn("github.event.pull_request.state == 'open'", text)
+                    self.assertIn("persist-credentials: false", text)
                     for trigger in ("push", "schedule", "merge_group", "pull_request_target"):
                         self.assertNotIn(f"\n  {trigger}:", text)
                     continue
