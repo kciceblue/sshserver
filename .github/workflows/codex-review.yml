@@ -27,7 +27,7 @@ jobs:
     name: Codex review (Bastion)
     if: >-
       github.repository_owner == 'kciceblue' &&
-      ((github.event_name == 'workflow_dispatch' && !inputs.smoke) ||
+      ((github.event_name == 'workflow_dispatch' && !inputs.smoke && inputs.pr != '') ||
        (github.event_name == 'pull_request' && github.event.pull_request.state == 'open' &&
         !github.event.pull_request.draft &&
         github.event.pull_request.head.repo.full_name == github.repository))
@@ -70,7 +70,7 @@ jobs:
 
   smoke:
     name: Bastion review probe (${{ matrix.lane }})
-    if: github.repository_owner == 'kciceblue' && github.event_name == 'workflow_dispatch' && inputs.smoke
+    if: github.repository_owner == 'kciceblue' && github.event_name == 'workflow_dispatch' && (inputs.smoke || inputs.pr == '')
     runs-on: [self-hosted, linux, X64, kcice-bastion-review]
     timeout-minutes: 30
     strategy:
